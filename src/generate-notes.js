@@ -7,18 +7,108 @@ import getStream from "get-stream";
 import importFrom from "import-from-esm";
 import intoStream from "into-stream";
 import { readPackageUp } from "read-package-up";
+import getError from "./get-error.js";
 import HOSTS_CONFIG from "./hosts-config.js";
 import { Project } from "./lerna/project.js";
 import { makeDiffPredicate } from "./utils/index.js";
 
+/**
+ * Get the stream writer function from `conventional-changelog-writer`:
+ *
+ * - v8 and later exports a named `writeChangelogStream` function.
+ * - v7 is a CommonJS module exporting the function as `module.exports`.
+ */
 function getWriteChangelogStream() {
-	if (writerModule.writeChangelog) {
+	if (writerModule.writeChangelogStream) {
 		return writerModule.writeChangelogStream;
 	}
-	return writerModule;
+	/* eslint-disable-next-line import-x/namespace -- only present in v7 (commonjs), not in the installed version */
+	return writerModule.default;
 }
 
+/**
+ * `conventional-changelog-writer` v9 replaced handlebars string templates with
+ * template functions and re-exports the default template function from
+ * `@conventional-changelog/template`. v8 and earlier have no such export.
+ */
+const isFunctionTemplateWriter = typeof writerModule.template === "function";
+
 const writer = getWriteChangelogStream();
+
+/**
+ * Handlebars template options used by `conventional-changelog-writer` v8 and
+ * earlier. In v9 the same partial names are functions instead of strings.
+ */
+const handlebarsTemplateOptions = [
+	"mainTemplate",
+	"headerPartial",
+	"commitPartial",
+	"footerPartial",
+];
+
+/**
+ * @param {string} value
+ * @returns {string}
+ */
+function quote(value) {
+	return `\`${value}\``;
+}
+
+/**
+ * v8 and earlier registers additional handlebars partials from the `partials`
+ * option, v9 ignores it.
+ *
+ * @param {Object} writerOpts
+ * @returns {string[]} Names of the handlebars partials (as `partials.${name}`).
+ */
+function getHandlebarsPartials(writerOpts) {
+	const partials = Object.entries(writerOpts.partials ?? {});
+	return partials
+		.filter(([, partial]) => typeof partial === "string")
+		.map(([name]) => `partials.${name}`);
+}
+
+/**
+ * Ensure the writer options (from the preset and the user configuration) are
+ * compatible with the installed `conventional-changelog-writer` version. A
+ * mismatch would otherwise either be silently ignored (rendering with the
+ * writers default template) or fail with a cryptic error.
+ *
+ * @param {Object} writerOpts The merged writer options.
+ * @param {Object} [userWriterOpts] Writer options from the plugin configuration.
+ * @param {boolean} [functionTemplates] True if the installed writer uses template functions (v9 or later).
+ * @returns {void}
+ */
+export function verifyWriterOptions(
+	writerOpts,
+	userWriterOpts = {},
+	functionTemplates = isFunctionTemplateWriter,
+) {
+	if (functionTemplates) {
+		/* the presets for v9 includes a `mainTemplate` string as a guard against
+		 * older writers so it can only be considered a legacy template when no
+		 * template function is present or the user explicitly configured it */
+		const hasLegacyMainTemplate =
+			typeof writerOpts.mainTemplate === "string" &&
+			(typeof writerOpts.template !== "function" ||
+				typeof userWriterOpts?.mainTemplate === "string");
+		const legacyOptions = handlebarsTemplateOptions.filter((key) => {
+			return key === "mainTemplate" ? hasLegacyMainTemplate : typeof writerOpts[key] === "string";
+		});
+		legacyOptions.push(...getHandlebarsPartials(writerOpts));
+		if (legacyOptions.length > 0) {
+			const options = legacyOptions.map((it) => quote(it)).join(", ");
+			throw getError("EWRITERMISMATCH", {
+				reason: `The installed conventional-changelog-writer (v9 or later) does not support handlebars templates but the preset or \`writerOpts\` configured the following options as handlebars templates: ${options}.`,
+			});
+		}
+	} else if (typeof writerOpts.template === "function") {
+		throw getError("EWRITERMISMATCH", {
+			reason:
+				"The installed conventional-changelog-writer (v8 or earlier) requires handlebars templates but the preset or `writerOpts` configured `template` as a function (as used by conventional-changelog-writer v9 or later).",
+		});
+	}
+}
 
 /**
  * Load `conventional-changelog-parser` options. Handle presets that return either a `Promise<Array>` or a `Promise<Function>`.
@@ -89,6 +179,7 @@ export async function generateNotes(pluginConfig, context) {
 
 	const repositoryUrl = options.repositoryUrl.replace(/\.git$/i, "");
 	const { parserOpts, writerOpts } = await loadChangelogConfig(pluginConfig, context);
+	verifyWriterOptions(writerOpts, pluginConfig.writerOpts);
 
 	const project = new Project(cwd, logger);
 	const packages = await project.getPackages();

@@ -536,18 +536,21 @@ it("should generate release notes", async () => {
 			.replace(fooCommit.hash, "{{commit 1}}")
 			.replace(rootCommit.hash, "{{commit 2}}")
 			.replace(barCommit.hash, "{{commit 3}}")
-			.replace(sharedCommit.hash, "{{commit 4}}");
+			.replace(sharedCommit.hash, "{{commit 4}}")
+			/* whitespace differs between conventional-changelog-writer versions: v8
+			 * and earlier emits two blank lines before headings (v9 only one) and v7
+			 * emits an additional trailing newline */
+			.replaceAll(/\n{3,}/g, "\n\n")
+			.replace(/\n+$/, "\n");
 
 		expect(releaseNotes).toMatchInlineSnapshot(`
 			"# 0.1.0 (1998-10-24)
-
 
 			### Bug Fixes
 
 			* fix bug {{commit 2}}
 			* **test-release-notes-bar, test-release-notes-foo:** fixed bug across two packages {{commit 4}}
 			* **test-release-notes-bar:** another bug fixed {{commit 3}}
-
 
 			### Features
 
@@ -600,18 +603,21 @@ it("should skip private packages in release notes", async () => {
 			.replace(fooCommit.hash, "{{commit 1}}")
 			.replace(rootCommit.hash, "{{commit 2}}")
 			.replace(barCommit.hash, "{{commit 3}}")
-			.replace(sharedCommit.hash, "{{commit 4}}");
+			.replace(sharedCommit.hash, "{{commit 4}}")
+			/* whitespace differs between conventional-changelog-writer versions: v8
+			 * and earlier emits two blank lines before headings (v9 only one) and v7
+			 * emits an additional trailing newline */
+			.replaceAll(/\n{3,}/g, "\n\n")
+			.replace(/\n+$/, "\n");
 
 		expect(releaseNotes).toMatchInlineSnapshot(`
 			"# 0.1.0 (1998-10-24)
-
 
 			### Bug Fixes
 
 			* another bug fixed {{commit 3}}
 			* fix bug {{commit 2}}
 			* **test-skip-private-foo:** fixed bug across two packages {{commit 4}}
-
 
 			### Features
 

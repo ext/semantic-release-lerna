@@ -82,3 +82,14 @@ export function ENOPKG() {
 Please follow the [npm guideline](https://docs.npmjs.com/getting-started/creating-node-modules) to create a valid \`package.json\` file.`,
 	};
 }
+
+export function EWRITERMISMATCH({ reason }) {
+	return {
+		message: "Mismatching `conventional-changelog-writer` and preset versions.",
+		details: `${reason}
+
+The installed \`conventional-changelog-writer\` version must be compatible with the conventional changelog preset in use (\`conventional-changelog-angular\` by default). See the compatibility table in [troubleshooting](${linkify(
+			"README.md#mismatching-conventional-changelog-writer-and-preset-versions",
+		)}) for supported version combinations and how to resolve this.`,
+	};
+}
