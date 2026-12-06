@@ -101,22 +101,37 @@ The plugin can be configured in the [**semantic-release** configuration file](ht
 Configure `@semantic-release/git` to commit `lerna.json` and `package.json` from the package folders.
 See example configuration above.
 
-### Error: Cannot modify immutable object
+### Mismatching conventional-changelog-writer and preset versions
 
-The conventional changelog packages have mismatching versions.
-This plugin supports both `conventional-changelog-writer` v7 and v8 as long as the preset has a matching version.
+> SemanticReleaseError: Mismatching `conventional-changelog-writer` and preset versions.
+
+or
+
+> Error: Cannot modify immutable object
+
+The conventional changelog packages have incompatible versions.
+This plugin supports `conventional-changelog-writer` v7, v8 and v9 as long as the preset version is compatible according to the table below:
+
+| `conventional-changelog-writer` | `conventional-changelog-angular` | `conventional-changelog-conventionalcommits` |
+| ------------------------------- | -------------------------------- | -------------------------------------------- |
+| v9                              | v9                               | v10                                          |
+| v8                              | v8                               | v8 or v9                                     |
+| v7                              | v7                               | v7                                           |
+
+Writer v9 uses template functions instead of handlebars templates, so presets (and custom `writerOpts` templates) written for v8 or earlier cannot be used with v9 and vice versa.
 
 Assuming you use `conventional-changelog-conventionalcommits` as preset you can verify this with:
 
-    npm ls conventional-changelog-writer conventional-changelog-commits
+    npm ls conventional-changelog-writer conventional-changelog-conventionalcommits
 
-If the major version of the packages differs you need to explicitly install the correct versions:
+If the versions are not a supported combination according to the table above you need to explicitly install compatible versions:
 
-    npm install conventional-changelog-writer@8 conventional-changelog-commits@8
+    npm install conventional-changelog-writer@9 conventional-changelog-conventionalcommits@10
 
-Substitute `@8` with `@7` if you need to stay on v7.
+Substitute the versions according to the table above if you need to stay on an older version.
 Usually you can get away with removing the packages from `package.json` afterwards as long as the lockfile (e.g. `package-lock.json`) still retains the requested versions of the packages.
 
-If you do not have a configured preset `conventional-changelog-angular` is used by default, same rule applies, the major version has to be the same.
+If you do not have a configured preset `conventional-changelog-angular` is used by default, same rule applies, use a version combination from the table above.
 
-Also note that `semantic-release` v24 requires v8 of thte conventional changelog packages.
+Also note that the preset is shared with the `@semantic-release/commit-analyzer` and `@semantic-release/release-notes-generator` plugins: `semantic-release` v24 and v25 uses v8 of the conventional changelog packages while `semantic-release` v26 uses v9.
+If you configure a preset you should pick the version matching your `semantic-release` version and install the matching `conventional-changelog-writer` version.

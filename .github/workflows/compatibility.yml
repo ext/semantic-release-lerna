@@ -69,6 +69,28 @@ jobs:
           npm ls semantic-release
       - uses: ./.github/actions/integration-test
 
+  conventional-changelog:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        writer-version: [7.x, 8.x, 9.x]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Use Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24.x
+      - name: Build
+        uses: ./.github/actions/build
+      - name: Install conventional-changelog-writer v${{ matrix.writer-version }}
+        run: |
+          npm install --no-save conventional-changelog-writer@${{ matrix.writer-version }} conventional-changelog-angular@${{ matrix.writer-version }}
+          npm ls conventional-changelog-writer conventional-changelog-angular
+      - uses: ./.github/actions/integration-test
+
   npm:
     runs-on: ubuntu-latest
     strategy:
