@@ -40,4 +40,4 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: npm-pkg-lint
-        uses: ext/npm-pkg-lint@6f8d5d566237d53bd705edb67f4383d3fe98c313 # v5.6.12
+        uses: ext/npm-pkg-lint@0bbd25ee9618dd8671e027f441f67b925f197f11 # v5.6.13
