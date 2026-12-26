@@ -40,6 +40,50 @@ Your configuration for the \`pkgRoot\` option is \`${pkgRoot}\`.`,
 	};
 }
 
+export function EINVALIDNPMVERIFYAUTH({ npmVerifyAuth }) {
+	return {
+		message: "Invalid `npmVerifyAuth` option.",
+		details: `The [npmVerifyAuth option](${linkify(
+			"README.md#options",
+		)}) option, if defined, must be a \`Boolean\`.
+
+Your configuration for the \`npmVerifyAuth\` option is \`${npmVerifyAuth}\`.`,
+	};
+}
+
+export function EINVALIDGENERATENOTES({ generateNotes }) {
+	return {
+		message: "Invalid `generateNotes` option.",
+		details: `The [generateNotes option](${linkify(
+			"README.md#options",
+		)}) option, if defined, must be a \`Boolean\`.
+
+Your configuration for the \`generateNotes\` option is \`${generateNotes}\`.`,
+	};
+}
+
+export function EINVALIDROOTVERSION({ rootVersion }) {
+	return {
+		message: "Invalid `rootVersion` option.",
+		details: `The [rootVersion option](${linkify(
+			"README.md#options",
+		)}) option, if defined, must be a \`Boolean\`.
+
+Your configuration for the \`rootVersion\` option is \`${rootVersion}\`.`,
+	};
+}
+
+export function EINVALIDLATCH({ latch }) {
+	return {
+		message: "Invalid `latch` option.",
+		details: `The [latch option](${linkify(
+			"README.md#options",
+		)}) option, if defined, must be one of \`major\`, \`minor\`, \`patch\`, \`prerelease\` or \`none\`.
+
+Your configuration for the \`latch\` option is \`${latch}\`.`,
+	};
+}
+
 export function ENONPMTOKEN({ registry }) {
 	return {
 		message: "No npm token specified.",
