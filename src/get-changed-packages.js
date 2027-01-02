@@ -42,7 +42,74 @@ function parse(stdout, options = {}) {
 	return { lastTagName, lastVersion, refCount, sha, isDirty: Boolean(isDirty) };
 }
 
-function collectUpdates(filteredPackages, packageGraph, execOptions, commandOptions) {
+/**
+ * Perform BFS over local dependents to record which package(s) caused each
+ * non-seed dependent package to be bumped.
+ *
+ * @param {Map<string, any>} packages
+ * @param {Set<any>} directSeeds
+ * @returns {Map<any, Set<string>>}
+ */
+function collectDependentCauses(packages, directSeeds) {
+	const depthByNode = new Map();
+	const causesByNode = new Map();
+	for (const seed of directSeeds) {
+		depthByNode.set(seed, 0);
+	}
+
+	const queue = Array.from(directSeeds);
+	while (queue.length > 0) {
+		const current = queue.shift();
+		const nextDepth = depthByNode.get(current) + 1;
+		for (const [depName, depNode] of current.localDependents.entries()) {
+			if (!packages.has(depName) || depNode === current || directSeeds.has(depNode)) {
+				continue;
+			}
+			const existingDepth = depthByNode.get(depNode);
+			if (existingDepth === undefined) {
+				depthByNode.set(depNode, nextDepth);
+				causesByNode.set(depNode, new Set([current.name]));
+				queue.push(depNode);
+			} else if (existingDepth === nextDepth) {
+				causesByNode.get(depNode).add(current.name);
+			}
+		}
+	}
+
+	return causesByNode;
+}
+
+/**
+ * Build ordered update entries with human-readable bump reasons.
+ *
+ * @param {Map<string, any>} packages
+ * @param {Set<any>} directSeeds
+ * @param {Map<any, Set<string>>} causesByNode
+ * @returns {Array<{ node: any, reason: string }>}
+ */
+function buildUpdateEntries(packages, directSeeds, causesByNode) {
+	const updates = [];
+	for (const node of packages.values()) {
+		if (directSeeds.has(node)) {
+			updates.push({ node, reason: "direct modifications" });
+		} else if (causesByNode.has(node)) {
+			const causes = Array.from(causesByNode.get(node)).toSorted((a, b) => a.localeCompare(b));
+			updates.push({ node, reason: `bumped by ${causes.join(", ")}` });
+		}
+	}
+	return updates;
+}
+
+/**
+ * Collect packages to update along with the reason each package is bumped.
+ *
+ * @param {any[]} filteredPackages
+ * @param {PackageGraph} packageGraph
+ * @param {any} execOptions
+ * @param {any} commandOptions
+ * @returns {Array<{ node: any, reason: string }>}
+ */
+function collectUpdatesWithReasons(filteredPackages, packageGraph, execOptions, commandOptions) {
 	const { version, logger, latch } = commandOptions;
 
 	const packages =
@@ -69,29 +136,29 @@ function collectUpdates(filteredPackages, packageGraph, execOptions, commandOpti
 
 	if (shouldLatch(version, latch)) {
 		logger.log(`Bumping all packages because configuration is set to latch on ${latch} and higher`);
-		return collectPackages(packages);
+		return collectPackages(packages).map((node) => ({ node, reason: `latched on ${latch}` }));
 	}
 
 	if (!committish) {
 		logger.log("Failed to find last release tag, assuming all packages changed");
-		return collectPackages(packages);
+		return collectPackages(packages).map((node) => ({ node, reason: "no previous release tag" }));
 	}
 
 	logger.log(`Looking for changed packages since ${committish}`);
 
 	const hasDiff = makeDiffPredicate(committish, execOptions, commandOptions);
+	const directSeeds = new Set(Array.from(packages.values()).filter((node) => hasDiff(node)));
+	const causesByNode = collectDependentCauses(packages, directSeeds);
 
-	return collectPackages(packages, {
-		isCandidate: (node) => hasDiff(node),
-	});
+	return buildUpdateEntries(packages, directSeeds, causesByNode);
 }
 
 /**
  * @param {"major" | "minor" | "patch" | "prerelease" | "none"} latch
  * @param {any} context
- * @returns {Promise<any[]>}
+ * @returns {Promise<Array<{ pkg: any, reason: string }>>}
  */
-export default async function getChangedPackages(latch, context) {
+export async function getChangedPackagesWithReasons(latch, context) {
 	const { cwd, logger, version } = context;
 	const project = new Project(cwd, logger);
 	const packages = await project.getPackages();
@@ -102,12 +169,25 @@ export default async function getChangedPackages(latch, context) {
 		format(packages.map((pkg) => pkg.name)),
 	);
 
-	const updates = collectUpdates(
+	const updates = collectUpdatesWithReasons(
 		packageGraph.rawPackageList,
 		packageGraph,
 		{ cwd },
 		{ logger, version, latch, ignoreChanges: [] },
 	);
 
-	return updates.map((node) => packages.find((pkg) => pkg.name === node.name));
+	return updates.map(({ node, reason }) => ({
+		pkg: packages.find((pkg) => pkg.name === node.name),
+		reason,
+	}));
+}
+
+/**
+ * @param {"major" | "minor" | "patch" | "prerelease" | "none"} latch
+ * @param {any} context
+ * @returns {Promise<any[]>}
+ */
+export default async function getChangedPackages(latch, context) {
+	const updates = await getChangedPackagesWithReasons(latch, context);
+	return updates.map(({ pkg }) => pkg);
 }

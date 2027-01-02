@@ -3,6 +3,7 @@ import fs, { realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import AggregateError from "aggregate-error";
+import dryRun from "./dry-run.js";
 import getPkg from "./get-pkg.js";
 import prepareNpm from "./prepare.js";
 import publishNpm from "./publish.js";
@@ -74,6 +75,17 @@ export async function verifyConditions(pluginConfig, context) {
 	}
 
 	state.verified = true;
+}
+
+export async function verifyRelease(pluginConfig, context) {
+	if (!context.options?.dryRun) {
+		return;
+	}
+	const config = {
+		...pluginConfig,
+		latch: defaultTo(pluginConfig.latch, defaultConfig.latch),
+	};
+	await dryRun(config, context);
 }
 
 export async function prepare(pluginConfig, context) {

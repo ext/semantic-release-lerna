@@ -1,4 +1,4 @@
-import path from "node:path/posix";
+import path from "node:path";
 import { execaSync } from "execa";
 import * as minimatch from "minimatch";
 
@@ -55,7 +55,7 @@ export function makeDiffPredicate(committish, execOpts, context) {
  */
 function diffSinceIn(committish, location, opts) {
 	const args = ["diff", "--name-only", committish];
-	const formattedLocation = path.relative(opts.cwd, location);
+	const formattedLocation = path.relative(opts.cwd, location).replaceAll("\\", "/");
 
 	if (formattedLocation) {
 		// avoid same-directory path.relative() === ""
