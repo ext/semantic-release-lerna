@@ -163,9 +163,10 @@ export class Project {
 		const npmConfigLocation = path.join(this.rootPath, "package.json");
 		if (fs.existsSync(npmConfigLocation)) {
 			const { workspaces } = loadJsonFileSync(npmConfigLocation);
-			if (workspaces) {
-				this.logger.log(`Resolving packages from package.json workspaces: ${workspaces}`);
-				return workspaces;
+			const packages = Array.isArray(workspaces) ? workspaces : workspaces?.packages;
+			if (Array.isArray(packages)) {
+				this.logger.log(`Resolving packages from package.json workspaces: ${packages}`);
+				return packages;
 			}
 		}
 
